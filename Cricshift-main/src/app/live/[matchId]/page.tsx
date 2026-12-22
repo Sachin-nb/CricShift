@@ -239,22 +239,43 @@ export default function LiveMatchIntelligencePage({
           <div className="lg:col-span-2 flex flex-col gap-4">
             <MatchCard match={{
               ...match,
-              team_a: match.batting_team || match.team_a || "Team A",
-              team_b: match.bowling_team || match.team_b || "Team B",
-              // Use timeline data when available, otherwise the pre-populated match fields
-              team_a_score: lastPoint
-                ? `${lastPoint.score}/${lastPoint.wickets}`
-                : ((match as any).team_a_score || "Yet to bat"),
-              team_a_overs: lastPoint
-                ? String(lastPoint.over)
-                : ((match as any).team_a_overs ?? ""),
-              // The /match endpoint now returns the bowling side's real innings
-              // score (falling back to "Target: N" or "Yet to bat"). Prefer it.
-              team_b_score:
-                ((match as any).team_b_score && (match as any).team_b_score !== "-")
-                  ? (match as any).team_b_score
-                  : (target ? `Target: ${target}` : "Yet to bat"),
-              team_b_overs: (match as any).team_b_overs ?? "",
+              // Always use the stable innings-order team names from the backend.
+              // team_a = innings-1 team, team_b = innings-2 team — consistent
+              // with what the card on the Live list page shows.
+              team_a: (match as any).team_a || "Team A",
+              team_b: (match as any).team_b || "Team B",
+              // Figure out which team is currently batting so we know whose
+              // live timeline score to use.
+              ...(() => {
+                const battingTeam: string = (match as any).batting_team || "";
+                const ta: string = (match as any).team_a || "";
+                const tb: string = (match as any).team_b || "";
+                const teamAIsBatting =
+                  battingTeam &&
+                  (battingTeam.toLowerCase() === ta.toLowerCase() ||
+                    battingTeam.toLowerCase().includes(ta.toLowerCase()) ||
+                    ta.toLowerCase().includes(battingTeam.toLowerCase()));
+
+                // Live timeline tracks the BATTING team's ball-by-ball score.
+                const liveScore = lastPoint
+                  ? `${lastPoint.score}/${lastPoint.wickets}`
+                  : null;
+                const liveOvers = lastPoint ? String(lastPoint.over) : null;
+
+                const backendA: string =
+                  (match as any).team_a_score || "Yet to bat";
+                const backendB: string =
+                  (match as any).team_b_score || "Yet to bat";
+                const backendAOvers: string = (match as any).team_a_overs ?? "";
+                const backendBOvers: string = (match as any).team_b_overs ?? "";
+
+                return {
+                  team_a_score: liveScore && teamAIsBatting ? liveScore : backendA,
+                  team_a_overs: liveOvers && teamAIsBatting ? liveOvers : backendAOvers,
+                  team_b_score: liveScore && !teamAIsBatting ? liveScore : backendB,
+                  team_b_overs: liveOvers && !teamAIsBatting ? liveOvers : backendBOvers,
+                };
+              })(),
               status: "Live Analytics Active",
               match_format: (match as any).match_format || "T20",
             }} index={0} />
