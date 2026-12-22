@@ -256,12 +256,12 @@ export default function LiveMatchIntelligencePage({
                     battingTeam.toLowerCase().includes(ta.toLowerCase()) ||
                     ta.toLowerCase().includes(battingTeam.toLowerCase()));
 
-                // Live timeline tracks the BATTING team's ball-by-ball score.
-                const liveScore = lastPoint
-                  ? `${lastPoint.score}/${lastPoint.wickets}`
-                  : null;
-                const liveOvers = lastPoint ? String(lastPoint.over) : null;
-
+                // The backend /match endpoint fetches the scorecard directly
+                // and always has the most current score. The intelligence
+                // timeline (lastPoint) can lag by several overs because it is
+                // computed from the over-history feed. Always prefer the
+                // backend scorecard values for the displayed score; only fall
+                // back to the timeline when the backend has nothing yet.
                 const backendA: string =
                   (match as any).team_a_score || "Yet to bat";
                 const backendB: string =
@@ -269,11 +269,20 @@ export default function LiveMatchIntelligencePage({
                 const backendAOvers: string = (match as any).team_a_overs ?? "";
                 const backendBOvers: string = (match as any).team_b_overs ?? "";
 
+                // Timeline fallback — only used when backend score is absent
+                const liveScore = lastPoint
+                  ? `${lastPoint.score}/${lastPoint.wickets}`
+                  : null;
+                const liveOvers = lastPoint ? String(lastPoint.over) : null;
+
+                const noBackendA = !backendA || backendA === "Yet to bat" || backendA === "-";
+                const noBackendB = !backendB || backendB === "Yet to bat" || backendB === "-";
+
                 return {
-                  team_a_score: liveScore && teamAIsBatting ? liveScore : backendA,
-                  team_a_overs: liveOvers && teamAIsBatting ? liveOvers : backendAOvers,
-                  team_b_score: liveScore && !teamAIsBatting ? liveScore : backendB,
-                  team_b_overs: liveOvers && !teamAIsBatting ? liveOvers : backendBOvers,
+                  team_a_score: noBackendA && liveScore && teamAIsBatting ? liveScore : backendA,
+                  team_a_overs: noBackendA && liveOvers && teamAIsBatting ? liveOvers : backendAOvers,
+                  team_b_score: noBackendB && liveScore && !teamAIsBatting ? liveScore : backendB,
+                  team_b_overs: noBackendB && liveOvers && !teamAIsBatting ? liveOvers : backendBOvers,
                 };
               })(),
               status: "Live Analytics Active",
